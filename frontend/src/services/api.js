@@ -1,129 +1,29 @@
-(() => {
-  const API_BASE_URL = String(window.PULSEMINE_API_URL || "")
-    .trim()
-    .replace(/\/+$/, "");
-
-  function obterToken() {
-    try {
-      return sessionStorage.getItem("pulseMineToken") || "";
-    } catch {
-      return "";
+// Todas as páginas usam esta função para conversar com o backend.
+async function requisicaoAPI(endpoint, metodo = "GET", dados, opcoes = {}) {
+  const token = sessionStorage.getItem("pulseMineToken");
+  const headers = { Accept: "application/json", ...opcoes.headers };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (dados !== undefined) headers["Content-Type"] = "application/json";
+  const resposta = await fetch(window.PULSEMINE_API_URL + endpoint, {
+    ...opcoes, method: metodo, headers,
+    body: dados === undefined ? undefined : JSON.stringify(dados),
+    signal: opcoes.signal || AbortSignal.timeout(8000)
+  }).catch(() => { throw new Error("Não foi possível acessar o servidor."); });
+  const resultado = await resposta.json().catch(() => null);
+  if (!resposta.ok) {
+    if (resposta.status === 401 && !endpoint.startsWith("/auth/") && endpoint !== "/usuarios/me/senha") {
+      sessionStorage.removeItem("pulseMineToken");
+      location.href = "../login/login.html";
     }
+    throw new Error(resultado?.message || `Erro HTTP ${resposta.status}`);
   }
-
-  async function requisicao(endpoint, opcoes = {}) {
-    if (!API_BASE_URL) {
-      throw new Error(
-        "O endereço da API ainda não foi configurado em services/config.js.",
-      );
-    }
-
-    const caminho = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
-
-    const token = obterToken();
-
-    const configuracao = {
-      method: opcoes.method || "GET",
-      ...(opcoes.cache ? { cache: opcoes.cache } : {}),
-      headers: {
-        Accept: "application/json",
-        ...(opcoes.body !== undefined
-          ? { "Content-Type": "application/json" }
-          : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(opcoes.headers || {}),
-      },
-    };
-
-    if (opcoes.body !== undefined) {
-      configuracao.body =
-        typeof opcoes.body === "string"
-          ? opcoes.body
-          : JSON.stringify(opcoes.body);
-    }
-
-    if (opcoes.signal) {
-      configuracao.signal = opcoes.signal;
-    }
-
-    try {
-      const resposta = await fetch(`${API_BASE_URL}${caminho}`, configuracao);
-
-      const texto = await resposta.text();
-      let dados = null;
-
-      if (texto) {
-        try {
-          dados = JSON.parse(texto);
-        } catch {
-          dados = texto;
-        }
-      }
-
-      if (!resposta.ok) {
-        const mensagem =
-          typeof dados === "object" && dados !== null
-            ? dados.message || dados.mensagem || dados.error || dados.erro
-            : null;
-
-        throw new Error(
-          mensagem || `Erro HTTP ${resposta.status} na rota ${caminho}.`,
-        );
-      }
-
-      return dados;
-    } catch (erro) {
-      if (erro.name === "AbortError") {
-        throw erro;
-      }
-
-      if (erro instanceof TypeError) {
-        throw new Error(
-          "Não foi possível acessar a API. Verifique o endereço, o servidor e a configuração de CORS.",
-        );
-      }
-
-      throw erro;
-    }
-  }
-
-  window.PulseMineAPI = {
-    get(endpoint, opcoes = {}) {
-      return requisicao(endpoint, {
-        ...opcoes,
-        method: "GET",
-      });
-    },
-
-    post(endpoint, dados, opcoes = {}) {
-      return requisicao(endpoint, {
-        ...opcoes,
-        method: "POST",
-        body: dados,
-      });
-    },
-
-    put(endpoint, dados, opcoes = {}) {
-      return requisicao(endpoint, {
-        ...opcoes,
-        method: "PUT",
-        body: dados,
-      });
-    },
-
-    patch(endpoint, dados, opcoes = {}) {
-      return requisicao(endpoint, {
-        ...opcoes,
-        method: "PATCH",
-        body: dados,
-      });
-    },
-
-    delete(endpoint, opcoes = {}) {
-      return requisicao(endpoint, {
-        ...opcoes,
-        method: "DELETE",
-      });
-    },
-  };
-})();
+  if (!resultado) throw new Error("Resposta inválida do servidor.");
+  return resultado;
+}
+window.PulseMineAPI = {
+  get: (rota, opcoes) => requisicaoAPI(rota, "GET", undefined, opcoes),
+  post: (rota, dados, opcoes) => requisicaoAPI(rota, "POST", dados, opcoes),
+  put: (rota, dados, opcoes) => requisicaoAPI(rota, "PUT", dados, opcoes),
+  patch: (rota, dados, opcoes) => requisicaoAPI(rota, "PATCH", dados, opcoes),
+  delete: (rota, opcoes) => requisicaoAPI(rota, "DELETE", undefined, opcoes)
+};

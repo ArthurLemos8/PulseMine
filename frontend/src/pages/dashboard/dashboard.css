@@ -1018,3 +1018,26 @@ body {
     width: 48px;
   }
 }
+
+/* Mantém as notificações dentro da tela, com rolagem na lista. */
+.painel-notificacoes:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 96px);
+  max-height: calc(100dvh - 96px);
+}
+.painel-notificacoes-topo {
+  flex-shrink: 0;
+}
+.lista-notificacoes {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.notificacao-item {
+  flex-shrink: 0;
+}
+
+.filtros-grafico { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.filtros-grafico select { max-width: 210px; min-width: 110px; height: 32px; padding: 0 8px; background: var(--branco); color: var(--cinza-700); border: 1px solid var(--borda); border-radius: 7px; font: inherit; font-size: 11px; }
+.filtros-grafico select:focus-visible { outline: 2px solid var(--azul-primario); }

@@ -2,6 +2,10 @@
   const destino = document.getElementById("menu-container");
 
   if (!destino) return;
+  if (!sessionStorage.getItem("pulseMineToken")) {
+    location.replace("../login/login.html");
+    return;
+  }
 
   try {
     const resposta = await fetch("../../components/barra-lateral/menu.html");
@@ -17,21 +21,6 @@
     const botao = document.getElementById("btnRecolher");
 
     if (!barra || !painel || !botao) return;
-
-    const btnSair = barra.querySelector(".sair");
-
-    if (btnSair) {
-      btnSair.addEventListener("click", (evento) => {
-        evento.preventDefault();
-
-        btnSair.dataset.logoutHandled = "true";
-
-        sessionStorage.removeItem("pulseMineToken");
-        sessionStorage.removeItem("pulseMineEmail");
-
-        window.location.href = btnSair.href;
-      });
-    }
 
     const pagina = document.body.dataset.pagina;
     const ativo = barra.querySelector(`[data-pagina="${pagina}"]`);

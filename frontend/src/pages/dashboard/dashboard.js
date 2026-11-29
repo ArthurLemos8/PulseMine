@@ -17,6 +17,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const linhaGrafico = elemento("linhaGrafico");
   const eixoX = elemento("eixoX");
   const btnPeriodo = elemento("btnPeriodo");
+  const seletorSensor = elemento("seletorSensor");
+  let sensorSelecionado = "";
 
   const btnNotificacoes = elemento("btnNotificacoes");
   const notificacoesContagem = elemento("notificacoesContagem");
@@ -26,11 +28,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const avisoDados = document.querySelector(".aviso-dados");
 
-  const LIMITE_ATENCAO = 4;
-  const LIMITE_CRITICO = 7;
+  let LIMITE_ATENCAO = 0.8;
+  let LIMITE_CRITICO = 1.5;
 
   let leituras = [];
-  let periodoMinutos = 10;
+  let arduino = { online: false, valor: null };
+  let fimGrafico = Date.now();
+  let historicoCarregado = false;
+  let periodoMinutos = 3;
   let notificacoes = [];
   let ultimaLeituraProcessada = null;
   let primeiraConsulta = true;
@@ -77,56 +82,19 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function obterValor(leitura) {
-    const valor = Number(
-      String(leitura?.valor_vibracao ?? "").replace(",", "."),
-    );
-
+    if (leitura.valor_vibracao == null || leitura.valor_vibracao === "") return null;
+    const valor = Number(leitura.valor_vibracao);
     return Number.isFinite(valor) ? valor : null;
   }
 
-  function obterIdentificador(leitura, indice) {
-    const identificador = leitura.id ?? leitura.numero_leitura;
-
-    if (identificador !== undefined && identificador !== null) {
-      return String(identificador);
-    }
-
-    return `${leitura.id_sensor_fk}-${leitura.valor_vibracao}-${indice}`;
+  function obterIdentificador(leitura) {
+    return String(leitura.id);
   }
 
   function obterDataLeitura(leitura) {
-    const campos = [
-      leitura.data_hora,
-      leitura.data_leitura,
-      leitura.created_at,
-      leitura.data_criacao,
-      leitura.timestamp,
-    ];
-
-    for (const campo of campos) {
-      if (campo === undefined || campo === null || campo === "") {
-        continue;
-      }
-
-      let data;
-
-      if (typeof campo === "number") {
-        data = new Date(campo < 1000000000000 ? campo * 1000 : campo);
-      } else if (
-        typeof campo === "string" &&
-        /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(campo)
-      ) {
-        data = new Date(campo.replace(" ", "T"));
-      } else {
-        data = new Date(campo);
-      }
-
-      if (!Number.isNaN(data.getTime())) {
-        return data;
-      }
-    }
-
-    return null;
+    if (!leitura.data_criacao) return null;
+    const data = new Date(leitura.data_criacao);
+    return Number.isNaN(data.getTime()) ? null : data;
   }
 
   function obterStatus(valor) {
@@ -177,8 +145,20 @@ document.addEventListener("DOMContentLoaded", () => {
     statusVibracao.style.color = cores[status.classe];
   }
 
+  function atualizarArduino() {
+    if (arduino.online && arduino.valor !== null) {
+      atualizarStatusVibracao(arduino.valor);
+      statusVibracao.textContent = "Arduino online · " + statusVibracao.textContent;
+    } else {
+      valorVibracao.textContent = "—";
+      statusVibracao.textContent = arduino.semArduino ? "Sensor sem Arduino vinculado" : "Arduino offline";
+      statusVibracao.classList.remove("normal", "atencao", "critico");
+      statusVibracao.style.color = "#ff4d4f";
+    }
+  }
+
   function obterLeiturasVisiveis() {
-    const agora = Date.now();
+    const agora = fimGrafico;
     const limite = agora - periodoMinutos * 60 * 1000;
 
     return leituras.filter((leitura) => {
@@ -197,7 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (valorEquipamentos) valorEquipamentos.textContent = "—";
       if (valorSensores) valorSensores.textContent = "—";
 
-      if (statusVibracao) statusVibracao.textContent = "Sem leituras";
+      atualizarArduino();
       if (statusAlertas) statusAlertas.textContent = "Sem dados para calcular";
       if (statusEquipamentos) statusEquipamentos.textContent = "Sem dados";
       if (statusSensores) statusSensores.textContent = "Sem dados";
@@ -205,17 +185,12 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const ultima = visiveis[visiveis.length - 1];
-    const valorAtual = obterValor(ultima);
-
-    if (valorAtual !== null) {
-      atualizarStatusVibracao(valorAtual);
-    }
+    atualizarArduino();
 
     const totalAlertas = visiveis.filter((leitura) => {
       const valor = obterValor(leitura);
 
-      return valor !== null && valor >= LIMITE_ATENCAO;
+      return leitura.nivel_alerta !== undefined ? Boolean(leitura.nivel_alerta) : valor !== null && valor >= LIMITE_ATENCAO;
     }).length;
 
     if (valorAlertas) {
@@ -226,7 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
       statusAlertas.textContent =
         totalAlertas === 0
           ? "Nenhuma leitura acima do limite"
-          : `${totalAlertas} leituras acima de ${LIMITE_ATENCAO} mm/s`;
+          : `${totalAlertas} leituras com alerta registrado`;
     }
 
     const equipamentos = new Set(
@@ -256,117 +231,42 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  function atualizarEixoX(valores) {
-    if (!eixoX) return;
-
+  function atualizarEixoX(temRegistros) {
     const marcacoes = Array.from(eixoX.querySelectorAll("span"));
-
-    if (marcacoes.length === 0) return;
-
-    marcacoes.forEach((marcacao, indice) => {
-      const proporcao =
-        marcacoes.length === 1 ? 0 : indice / (marcacoes.length - 1);
-
-      const indiceLeitura = Math.round(proporcao * (valores.length - 1));
-
-      const leitura = valores[indiceLeitura];
-
-      if (!leitura) {
-        marcacao.textContent = "—";
-        return;
-      }
-
-      const data = obterDataLeitura(leitura);
-
-      if (data) {
-        marcacao.textContent = data.toLocaleTimeString("pt-BR", {
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-      } else {
-        marcacao.textContent = `#${leitura.numero_leitura ?? leitura.id ?? indiceLeitura + 1}`;
-      }
+    const inicio = fimGrafico - periodoMinutos * 60000;
+    marcacoes.forEach((marcacao, i) => {
+      const hora = new Date(inicio + (fimGrafico - inicio) * i / (marcacoes.length - 1 || 1));
+      marcacao.textContent = temRegistros ? hora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
     });
   }
 
   function atualizarGrafico() {
-    const registros = obterLeiturasVisiveis().filter(
-      (leitura) => obterValor(leitura) !== null,
-    );
-
-    if (!linhaGrafico) return;
-
-    const marcacoesY = document.querySelectorAll(".eixo-y span");
-
-    if (registros.length === 0) {
-      linhaGrafico.setAttribute("d", "");
-      areaGrafico?.setAttribute("d", "");
-
-      marcacoesY.forEach((marcacao, indice) => {
-        marcacao.textContent = [10, 7.5, 5, 2.5, 0][indice] ?? "—";
-      });
-
-      atualizarEixoX([]);
-      return;
-    }
-
-    const largura = 600;
-    const linhaBase = 250;
-    const alturaUtil = 250;
-
-    const maiorValor = Math.max(
-      10,
-      ...registros.map((leitura) => obterValor(leitura)),
-    );
-
-    const valorMaximo = Math.ceil(maiorValor / 2.5) * 2.5;
-
-    marcacoesY.forEach((marcacao, indice) => {
-      const valor = valorMaximo - (valorMaximo / 4) * indice;
-
-      marcacao.textContent = valor.toLocaleString("pt-BR", {
-        maximumFractionDigits: 1,
-      });
+    const registros = obterLeiturasVisiveis();
+    const maximo = 5, largura = 600, altura = 250;
+    const inicio = fimGrafico - periodoMinutos * 60000;
+    document.querySelectorAll(".eixo-y span").forEach((marca, i) => {
+      marca.textContent = (maximo - maximo / 4 * i).toLocaleString("pt-BR");
     });
 
-    const pontos = registros.map((leitura, indice) => {
-      const valor = obterValor(leitura);
-
-      const x =
-        registros.length === 1
-          ? largura / 2
-          : (indice / (registros.length - 1)) * largura;
-
-      const y = linhaBase - (valor / valorMaximo) * alturaUtil;
-
-      return { x, y };
-    });
-
-    const caminhoLinha = pontos
-      .map((ponto, indice) => {
-        const comando = indice === 0 ? "M" : "L";
-
-        return `${comando} ${ponto.x.toFixed(2)} ${ponto.y.toFixed(2)}`;
-      })
-      .join(" ");
-
-    linhaGrafico.setAttribute("d", caminhoLinha);
-
-    if (areaGrafico) {
-      const primeiro = pontos[0];
-      const ultimo = pontos[pontos.length - 1];
-
-      const caminhoArea = [
-        `M ${primeiro.x.toFixed(2)} ${linhaBase}`,
-        caminhoLinha,
-        `L ${ultimo.x.toFixed(2)} ${linhaBase}`,
-        "Z",
-      ].join(" ");
-
-      areaGrafico.setAttribute("d", caminhoArea);
+    // Usa a hora real de cada registro. Não desenha uma linha sobre a falta de sinal.
+    let segmentos = [], anterior = null;
+    for (const leitura of registros) {
+      const hora = obterDataLeitura(leitura).getTime();
+      const x = largura * (hora - inicio) / (fimGrafico - inicio);
+      const y = altura - altura * Math.min(maximo, Math.max(0, obterValor(leitura))) / maximo;
+      if (anterior === null || hora - anterior > 3000) segmentos.push([]);
+      segmentos[segmentos.length - 1].push({ x, y });
+      anterior = hora;
     }
-
-    atualizarEixoX(registros);
+    const linhas = [], areas = [];
+    for (const pontos of segmentos) {
+      const linha = pontos.map((p, i) => `${i ? "L" : "M"} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(" ");
+      linhas.push(pontos.length === 1 ? linha + " l 0.01 0" : linha);
+      areas.push(`${linha} L ${pontos[pontos.length - 1].x.toFixed(2)} ${altura} L ${pontos[0].x.toFixed(2)} ${altura} Z`);
+    }
+    linhaGrafico.setAttribute("d", linhas.join(" "));
+    areaGrafico.setAttribute("d", areas.join(" "));
+    atualizarEixoX(registros.length > 0);
   }
 
   function renderizarNotificacoes() {
@@ -456,20 +356,20 @@ document.addEventListener("DOMContentLoaded", () => {
     novasLeituras.forEach((leitura) => {
       const valor = obterValor(leitura);
 
-      if (valor === null || valor < LIMITE_ATENCAO) return;
+      if (valor === null || (leitura.nivel_alerta !== undefined ? !leitura.nivel_alerta : valor < LIMITE_ATENCAO)) return;
 
       const dispositivo = leitura.dispositivo || "Equipamento não identificado";
 
-      if (valor >= LIMITE_CRITICO) {
+      if (leitura.nivel_alerta !== undefined ? leitura.nivel_alerta === "critico" : valor >= LIMITE_CRITICO) {
         adicionarNotificacao(
           "Nível crítico de vibração",
-          `${dispositivo}: ${valor.toLocaleString("pt-BR")} mm/s.`,
+          `${dispositivo}: ${valor.toLocaleString("pt-BR")} g.`,
           "critico",
         );
       } else {
         adicionarNotificacao(
-          "Atenção à vibração",
-          `${dispositivo}: ${valor.toLocaleString("pt-BR")} mm/s.`,
+          "Atenção à aceleração",
+          `${dispositivo}: ${valor.toLocaleString("pt-BR")} g.`,
           "atencao",
         );
       }
@@ -479,19 +379,37 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function carregarLeituras() {
-    if (carregando) return;
+    if (carregando || !sensorSelecionado) return;
+    const sensor = sensorSelecionado;
 
     carregando = true;
 
     try {
-      const dados = await window.PulseMineDashboardService.obterLeituras();
+      const servico = window.PulseMineDashboardService;
+      const estavaOnline = arduino.online;
+      const status = await servico.obterStatusArduino();
+      if (Number.isFinite(status.atencao)) LIMITE_ATENCAO = status.atencao;
+      if (Number.isFinite(status.critico)) LIMITE_CRITICO = status.critico;
+      if (sensor !== sensorSelecionado) return;
+      elemento("btnVincularArduino").disabled = String(status.id_sensor_fk) === sensor;
+      elemento("btnVincularArduino").textContent = String(status.id_sensor_fk) === sensor ? "Arduino vinculado" : "Vincular Arduino";
+      arduino = String(status.id_sensor_fk) === sensor ? status : { online: false, valor: null, semArduino: true };
+      atualizarArduino();
+      // Não avança o histórico enquanto estiver offline.
+      if (arduino.online) fimGrafico = Date.now();
+      if (!arduino.online && !estavaOnline && historicoCarregado) {
+        if (avisoDados) avisoDados.textContent = (arduino.semArduino ? "Sensor sem Arduino vinculado — histórico preservado." : "Arduino offline — histórico preservado. Aguardando reconexão.");
+        return;
+      }
+      const dados = await servico.obterLeituras(sensor);
+      if (sensor !== sensorSelecionado) return;
 
       if (!Array.isArray(dados)) {
         throw new Error("O servidor não retornou uma lista de leituras.");
       }
 
       leituras = dados
-        .filter((leitura) => obterValor(leitura) !== null)
+        .filter((leitura) => String(leitura.id_sensor_fk) === sensor && obterValor(leitura) !== null)
         .sort((a, b) => {
           const dataA = obterDataLeitura(a);
           const dataB = obterDataLeitura(b);
@@ -503,14 +421,27 @@ document.addEventListener("DOMContentLoaded", () => {
           return dataA.getTime() - dataB.getTime();
         });
 
-      analisarNovasLeituras();
+      if (!arduino.online && leituras.length) {
+        const hora = obterDataLeitura(leituras[leituras.length - 1])?.getTime();
+        if (hora) fimGrafico = historicoCarregado ? Math.max(fimGrafico, hora) : hora;
+      }
+      historicoCarregado = true;
+      if (arduino.online) analisarNovasLeituras();
+      else if (leituras.length) {
+        ultimaLeituraProcessada = obterIdentificador(leituras[leituras.length - 1], leituras.length - 1);
+        primeiraConsulta = false;
+      }
       atualizarIndicadores();
       atualizarGrafico();
 
       if (avisoDados) {
-        avisoDados.textContent = `Dados recebidos do servidor. ${leituras.length} leituras disponíveis.`;
+        avisoDados.textContent = arduino.online ? `Arduino online. ${leituras.length} leituras disponíveis.` : (arduino.semArduino ? "Sensor sem Arduino vinculado — histórico preservado." : "Arduino offline — histórico preservado. Aguardando reconexão.");
       }
     } catch (erro) {
+      if (sensor !== sensorSelecionado) return;
+      arduino = { online: false, valor: null };
+      atualizarArduino();
+      statusVibracao.textContent = "Comunicação indisponível";
       console.error("Erro ao carregar as leituras:", erro);
 
       if (avisoDados) {
@@ -520,6 +451,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } finally {
       carregando = false;
+      if (sensor !== sensorSelecionado) carregarLeituras();
     }
   }
 
@@ -534,7 +466,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function alternarPeriodo() {
-    periodoMinutos = periodoMinutos === 10 ? 30 : 10;
+    periodoMinutos = periodoMinutos === 3 ? 5 : 3;
 
     if (btnPeriodo) {
       btnPeriodo.textContent = `Últimos ${periodoMinutos} min`;
@@ -592,8 +524,61 @@ document.addEventListener("DOMContentLoaded", () => {
   atualizarGrafico();
   renderizarNotificacoes();
 
-  carregarLeituras();
+  async function carregarSensores() {
+    try {
+      const servico = window.PulseMineDashboardService;
+      const sensores = await servico.obterSensores();
+      const status = await servico.obterStatusArduino();
+      seletorSensor.replaceChildren();
+      for (const sensor of sensores) {
+        const opcao = document.createElement("option");
+        opcao.value = String(sensor.id_sensor);
+        opcao.textContent = `Sensor ${sensor.id_sensor} · ${sensor.tipo_sensor} · Planta ${sensor.id_planta_fk}`;
+        seletorSensor.appendChild(opcao);
+      }
+      if (!sensores.length) {
+        const opcao = document.createElement("option");
+        opcao.textContent = "Nenhum sensor cadastrado";
+        seletorSensor.appendChild(opcao);
+        avisoDados.textContent = "Cadastre um sensor em Configurações.";
+        return;
+      }
+      sensorSelecionado = String(sensores.find(s => Number(s.id_sensor) === Number(status.id_sensor_fk))?.id_sensor ?? sensores[0].id_sensor);
+      seletorSensor.value = sensorSelecionado;
+      seletorSensor.disabled = false;
+      carregarLeituras();
+    } catch (erro) {
+      avisoDados.textContent = "Não foi possível carregar sensores: " + erro.message;
+    }
+  }
+  seletorSensor.addEventListener("change", () => {
+    sensorSelecionado = seletorSensor.value;
+    leituras = [];
+    arduino = { online: false, valor: null };
+    fimGrafico = Date.now();
+    historicoCarregado = false;
+    ultimaLeituraProcessada = null;
+    primeiraConsulta = true;
+    notificacoes = [];
+    renderizarNotificacoes();
+    atualizarIndicadores();
+    atualizarGrafico();
+    carregarLeituras();
+  });
+  elemento("btnVincularArduino").addEventListener("click", async () => {
+    const botao = elemento("btnVincularArduino");
+    const id = Number(sensorSelecionado);
+    if (!id || !window.confirm(`Vincular o Arduino ao sensor ${id}? As próximas leituras serão gravadas nele.`)) return;
+    botao.disabled = true;
+    try {
+      await window.PulseMineAPI.put("/arduino/sensor", { id_sensor_fk: id });
+      mostrarMensagem("Arduino vinculado ao sensor " + id + ".");
+      historicoCarregado = false;
+      await carregarLeituras();
+    } catch (erro) { mostrarMensagem(erro.message); botao.disabled = false; }
+  });
+  carregarSensores();
 
   setInterval(atualizarDataHora, 1000);
-  setInterval(carregarLeituras, 10000);
+  setInterval(carregarLeituras, 1000);
 });

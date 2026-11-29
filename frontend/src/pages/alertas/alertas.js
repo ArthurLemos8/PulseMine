@@ -65,7 +65,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!Number.isFinite(numero)) return "—";
 
-    return `${numero.toFixed(2).replace(".", ",")} mm/s`;
+    return `${numero.toFixed(2).replace(".", ",")} g`;
   }
 
   function renderizar() {

@@ -637,3 +637,7 @@ button.secundario:hover {
     width: 100%;
   }
 }
+
+/* Botões da lista de plantas: reaproveitam o estilo existente. */
+.acoes-planta { margin-top: 0; flex-shrink: 0; }
+@media (max-width: 480px) { .acoes-planta { flex-shrink: 1; } }

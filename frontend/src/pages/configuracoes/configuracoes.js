@@ -11,6 +11,111 @@ document.addEventListener("DOMContentLoaded", () => {
   const estadoSensores = $("estadoSensores");
 
   let carregandoSensores = false;
+  let plantas = [];
+  let plantaEditando = null;
+  const formPlanta = $("formPlanta");
+
+  async function carregarPlantas(selecionarId) {
+    const estado = $("estadoPlantas");
+    const lista = $("listaPlantas");
+    const seletores = [$("plantaSensor"), $("plantaEquipamento")];
+    try {
+      const resposta = await window.PulseMineAPI.get("/plantas");
+      plantas = resposta.data;
+      if (!Array.isArray(plantas)) throw new Error("Lista inválida.");
+      for (const seletor of seletores) {
+        const anterior = selecionarId ? String(selecionarId) : seletor.value;
+        seletor.replaceChildren(new Option("Selecione uma planta", ""));
+        for (const planta of plantas) {
+          seletor.add(new Option(`${planta.areaOpera || "Planta"} (ID ${planta.id_planta})`, planta.id_planta));
+        }
+        if (plantas.some(p => String(p.id_planta) === anterior)) seletor.value = anterior;
+        seletor.disabled = !plantas.length;
+      }
+      lista.replaceChildren();
+      for (const planta of plantas) {
+        const item = document.createElement("article");
+        item.className = "sensor-item";
+        const info = document.createElement("div");
+        info.className = "sensor-item-info";
+        const nome = document.createElement("strong");
+        nome.textContent = planta.areaOpera || "Planta";
+        const detalhe = document.createElement("small");
+        detalhe.textContent = [`ID: ${planta.id_planta}`, planta.setor, planta.cidade, planta.estado].filter(Boolean).join(" · ");
+        info.append(nome, detalhe);
+        const botoes = document.createElement("div");
+        botoes.className = "acoes acoes-planta";
+        const editar = document.createElement("button");
+        editar.type = "button"; editar.className = "secundario"; editar.textContent = "Editar";
+        editar.onclick = () => {
+          plantaEditando = planta.id_planta;
+          $("nomePlanta").value = planta.areaOpera || "";
+          $("setorPlanta").value = planta.setor || "";
+          $("cidadePlanta").value = planta.cidade || "";
+          $("estadoPlanta").value = planta.estado || "";
+          $("botaoPlanta").textContent = "Salvar alterações";
+          limparMensagem("mensagemPlanta");
+          $("nomePlanta").focus();
+        };
+        const excluir = document.createElement("button");
+        excluir.type = "button"; excluir.className = "secundario"; excluir.textContent = "Excluir";
+        excluir.onclick = async () => {
+          if (!window.confirm(`Excluir ${planta.areaOpera || "esta planta"}?`)) return;
+          excluir.disabled = true;
+          try {
+            await window.PulseMineAPI.delete(`/plantas/${planta.id_planta}`);
+            if (plantaEditando === planta.id_planta) formPlanta.reset();
+            mostrarMensagem("mensagemPlanta", "Planta excluída.", "sucesso");
+            await carregarPlantas();
+            await carregarSensores();
+          } catch (erro) { mostrarMensagem("mensagemPlanta", erro.message, "erro"); }
+          finally { excluir.disabled = false; }
+        };
+        botoes.append(editar, excluir);
+        item.append(info, botoes);
+        lista.append(item);
+      }
+      estado.textContent = `${plantas.length} planta(s) cadastrada(s).`;
+      estado.className = "estado-sensores sucesso";
+    } catch (erro) {
+      plantas = [];
+      lista.replaceChildren();
+      for (const seletor of seletores) {
+        seletor.replaceChildren(new Option("Não foi possível carregar plantas", ""));
+        seletor.disabled = true;
+      }
+      estado.textContent = erro.message;
+      estado.className = "estado-sensores erro";
+    }
+  }
+
+  formPlanta.addEventListener("reset", () => {
+    plantaEditando = null;
+    $("botaoPlanta").textContent = "+ Cadastrar planta";
+    limparMensagem("mensagemPlanta");
+  });
+  formPlanta.addEventListener("submit", async evento => {
+    evento.preventDefault();
+    const botao = $("botaoPlanta");
+    botao.disabled = true;
+    const dados = {
+      areaOpera: $("nomePlanta").value.trim(),
+      setor: $("setorPlanta").value.trim(),
+      cidade: $("cidadePlanta").value.trim(),
+      estado: $("estadoPlanta").value.trim()
+    };
+    try {
+      const editando = plantaEditando;
+      const resposta = editando
+        ? await window.PulseMineAPI.put(`/plantas/${editando}`, dados)
+        : await window.PulseMineAPI.post("/plantas", dados);
+      formPlanta.reset();
+      mostrarMensagem("mensagemPlanta", editando ? "Planta atualizada." : "Planta cadastrada com sucesso.", "sucesso");
+      await carregarPlantas(resposta.data.id_planta);
+      await carregarSensores();
+    } catch (erro) { mostrarMensagem("mensagemPlanta", erro.message, "erro"); }
+    finally { botao.disabled = false; }
+  });
 
   function atualizarIndice(idSecao) {
     linksIndice.forEach((link) => {
@@ -73,7 +178,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function obterIdPlanta(valor) {
-    if (!valor) return null;
+    if (!valor) throw new Error("Selecione uma planta cadastrada.");
 
     const id = Number(valor);
 
@@ -117,9 +222,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
       validarResposta(resposta, "O servidor não confirmou o cadastro.");
 
-      mostrarMensagem(idMensagem, mensagemSucesso, "sucesso");
-
       formulario.reset();
+
+      mostrarMensagem(idMensagem, mensagemSucesso, "sucesso");
 
       return true;
     } catch (erro) {
@@ -252,15 +357,16 @@ document.addEventListener("DOMContentLoaded", () => {
     informacoes.className = "sensor-item-info";
 
     const nome = document.createElement("strong");
-    nome.textContent = `Sensor ${sensor.id}`;
+    nome.textContent = `Sensor ${sensor.id_sensor}`;
 
     const dispositivo = document.createElement("span");
-    dispositivo.textContent = sensor.dispositivo
-      ? `Dispositivo: ${sensor.dispositivo}`
-      : "Dispositivo não identificado";
+    dispositivo.textContent = sensor.tipo_sensor
+      ? `Tipo: ${sensor.tipo_sensor}`
+      : "Tipo não informado";
 
     const descricao = document.createElement("small");
-    descricao.textContent = "Identificado nas leituras recebidas do servidor";
+    const planta = plantas.find(p => Number(p.id_planta) === Number(sensor.id_planta_fk));
+    descricao.textContent = `${sensor.situacao ? "Ativo" : "Inativo"} · ${planta?.areaOpera || (sensor.id_planta_fk ? "Planta " + sensor.id_planta_fk : "Sem planta")}`;
 
     informacoes.append(nome, dispositivo, descricao);
 
@@ -282,49 +388,22 @@ document.addEventListener("DOMContentLoaded", () => {
     mostrarEstadoSensor("Carregando sensores...");
 
     try {
-      if (!window.PulseMineDashboardService) {
-        throw new Error("O serviço de leituras não foi carregado.");
+      if (!window.PulseMineSensoresService) {
+        throw new Error("O serviço de sensores não foi carregado.");
       }
 
-      const leituras = await window.PulseMineDashboardService.obterLeituras();
-
-      if (!Array.isArray(leituras)) {
-        throw new Error(
-          "O servidor não retornou uma lista válida de leituras.",
-        );
+      const resposta = await window.PulseMineSensoresService.listar();
+      if (resposta?.success === false) {
+        throw new Error(resposta.message || "Não foi possível listar os sensores.");
       }
-
-      const sensores = new Map();
-
-      leituras.forEach((leitura) => {
-        const id = leitura.id_sensor_fk;
-
-        if (id === undefined || id === null) {
-          return;
-        }
-
-        const identificador = String(id);
-
-        if (!sensores.has(identificador)) {
-          sensores.set(identificador, {
-            id: identificador,
-            dispositivo: leitura.dispositivo || "",
-          });
-        } else if (
-          !sensores.get(identificador).dispositivo &&
-          leitura.dispositivo
-        ) {
-          sensores.get(identificador).dispositivo = leitura.dispositivo;
-        }
-      });
-
-      const lista = Array.from(sensores.values()).sort(
-        (a, b) => Number(a.id) - Number(b.id),
-      );
+      const lista = Array.isArray(resposta) ? resposta : resposta?.data;
+      if (!Array.isArray(lista)) {
+        throw new Error("O servidor não retornou uma lista válida de sensores.");
+      }
 
       if (lista.length === 0) {
         mostrarEstadoSensor(
-          "Nenhum sensor foi identificado nas leituras recebidas.",
+          "Nenhum sensor cadastrado foi encontrado.",
         );
         return;
       }
@@ -334,7 +413,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       mostrarEstadoSensor(
-        `${lista.length} sensor(es) identificado(s) nas leituras.`,
+        `${lista.length} sensor(es) cadastrado(s) no sistema.`,
         "sucesso",
       );
     } catch (erro) {
@@ -357,7 +436,30 @@ document.addEventListener("DOMContentLoaded", () => {
     limparMensagem("mensagemSensor");
   });
 
-  carregarSensores();
+  async function carregarLimites() {
+    try {
+      const { data } = await window.PulseMineAPI.get("/configuracao");
+      $("limiteAtencao").value = data.atencao;
+      $("limiteCritico").value = data.critico;
+      for (const id of ["limiteAtencao", "limiteCritico", "salvarLimites"]) $(id).disabled = false;
+    } catch (erro) { mostrarMensagem("mensagemLimites", erro.message, "erro"); }
+  }
+  $("formLimites").addEventListener("submit", async evento => {
+    evento.preventDefault();
+    const atencao = Number($("limiteAtencao").value);
+    const critico = Number($("limiteCritico").value);
+    if (!(atencao > 0 && atencao <= 0.8 && critico > atencao && critico <= 1.5)) {
+      return mostrarMensagem("mensagemLimites", "Atenção: até 0,80 g; crítico: até 1,50 g e maior que atenção.", "erro");
+    }
+    $("salvarLimites").disabled = true;
+    try {
+      await window.PulseMineAPI.put("/configuracao/limites", { atencao, critico });
+      mostrarMensagem("mensagemLimites", "Limites salvos com sucesso.", "sucesso");
+    } catch (erro) { mostrarMensagem("mensagemLimites", erro.message, "erro"); }
+    finally { $("salvarLimites").disabled = false; }
+  });
+  carregarLimites();
+  carregarPlantas().then(carregarSensores);
 
   window.setInterval(carregarSensores, 10000);
 });

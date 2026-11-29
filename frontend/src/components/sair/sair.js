@@ -10,5 +10,5 @@ document.addEventListener("click", (evento) => {
   sessionStorage.removeItem("pulseMineToken");
   sessionStorage.removeItem("pulseMineEmail");
 
-  window.location.href = botao.href;
+  window.location.replace("../inicio/inicio.html");
 });

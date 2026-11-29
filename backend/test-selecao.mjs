@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync, existsSync} from 'node:fs';
+const handlers = new Map();
+const router = Object.fromEntries(['get','post','put','patch','delete'].map(m => [m,(p,...f)=>handlers.set(m+' '+p,f.at(-1))]));
+let chamadas = 0;
+const db = {execute: async (sql,args) => { chamadas++; assert.match(sql,/WHERE id_sensor_fk=\?/); assert.equal(args[0],2); return [[{id_sensor_fk:2}]]; }};
+const codigo=readFileSync(new URL('./rotas.js',import.meta.url),'utf8').replace(/^import .*;\r?$/gm,'').replace('export default router;','');
+vm.runInNewContext(codigo,{express:{Router:()=>router},db,registrarRecuperacao(){},exigirAutenticacao(){},statusArduino:()=>({online:true,valor:0.5}),obterConfiguracao:()=>({id_sensor_fk:2}),process:{env:{ID_SENSOR:'2'}},console});
+async function call(route,query={}) {let status=200,data;const res={status(n){status=n;return this},json(v){data=v;return this}};await handlers.get(route)({query},res);return {status,data};}
+assert.equal((await call('get /arduino/status')).data.data.id_sensor_fk,2);
+assert.equal((await call('get /leituras-sensores',{sensor:'2'})).data.data[0].id_sensor_fk,2);
+for(const sensor of ['0','-1','abc','1 OR 1=1',['1','2']]) assert.equal((await call('get /leituras-sensores',{sensor})).status,400);
+assert.equal(chamadas,1);
+const frontend=new URL('../frontend/src/',import.meta.url);
+const inicio=readFileSync(new URL('pages/inicio/inicio.html',frontend),'utf8');
+assert.match(inicio,/src="img\/planta-mineracao.png"/);
+assert.ok(existsSync(new URL('pages/inicio/img/planta-mineracao.png',frontend)));
+let click,destino;const removidos=[];
+vm.runInNewContext(readFileSync(new URL('components/sair/sair.js',frontend),'utf8'),{document:{addEventListener(ev,fn){click=fn}},sessionStorage:{removeItem(k){removidos.push(k)}},window:{location:{replace(v){destino=v}}}});
+click({target:{closest:()=>({dataset:{}})},preventDefault(){}});
+assert.equal(destino,'../inicio/inicio.html'); assert.deepEqual(removidos,['pulseMineToken','pulseMineEmail']);
+console.log('Filtro SQL, identificação do sensor serial, imagem original e logout: aprovados (simulação).');

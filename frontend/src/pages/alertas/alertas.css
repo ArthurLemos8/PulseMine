@@ -1420,3 +1420,18 @@ body {
     min-width: 850px;
   }
 }
+
+/* Permite acessar toda a lista de alertas sem mover o menu lateral. */
+body[data-pagina="alertas"] {
+  overflow-y: auto;
+}
+body[data-pagina="alertas"] .dashboard {
+  height: auto;
+  overflow: visible;
+  align-items: flex-start;
+}
+body[data-pagina="alertas"] .alertas-container {
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}

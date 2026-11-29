@@ -1,60 +1,48 @@
-import express from 'express';
-import 'dotenv/config';
-import { leitorLinhas } from './config/serial.js';
-import { alertaService } from './services/alerta.service.js';
-import { salvarLeituraSensor } from './models/leitura-sensor.model.js';
-import { leituraService } from './services/numero_leitura.js';
-import rotasLeituraSensor from './routes/leitura-sensor.route.js';
-
+import express from "express";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import "./env.js";
+import { conexaoBancoDados } from "./banco.js";
+import { iniciarSerial, pararSerial } from "./serial.js";
+import apiRoutes from "./rotas.js";
+import { carregarConfiguracao } from "./configuracao.js";
+await carregarConfiguracao();
 const app = express();
-
-app.use(express.json());
-app.use(rotasLeituraSensor);
-
-leitorLinhas.on("data", async (dadosBrutos) => {
-    try {
-    
-        const textoLimpo = dadosBrutos.toString().replace(/[\r\n]/g, "").trim();
-
-        if (!textoLimpo || textoLimpo.includes('"status":"inicializando"') || textoLimpo.includes('"status":"pronto"')) {
-            return;
-        }
-
-        console.log("Serial:", textoLimpo);
-
-        const leitura = JSON.parse(textoLimpo);
-
-        if (leitura.erro) {
-            console.log("Erro vindo do sensor:", leitura.erro);
-            return;
-        }
-
-        const moduloVetor = Math.sqrt(
-            Math.pow(leitura.x, 2) + 
-            Math.pow(leitura.y, 2) + 
-            Math.pow(leitura.z, 2)
-        );
-
-        const dados = {
-            dispositivo: "Planta Vibraçao Vale",
-            numero_leitura: await leituraService.processarDadosSerial(dadosBrutos),
-            valor_vibracao: (moduloVetor.toFixed(4)),
-            id_sensor_fk: 1
-        };
-
-        alertaService.analisarLeitura(dados);
-
-        const registro = await salvarLeituraSensor(dados);
-        
-        console.log("Leitura salva com sucesso:", registro);
-
-    } catch (erro) {
-        console.error("Erro no processamento da serial:", erro.message);
-    }
+const PORT = Number(process.env.PORT || 3000);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const frontendPath = path.resolve(__dirname, "../frontend");
+app.disable("x-powered-by");
+// Frontend e API usam a mesma porta; Live Server é opcional.
+app.use((req, res, next) => {
+  const permitidos = (process.env.CORS_ORIGIN || "http://localhost:5500,http://127.0.0.1:5500").split(",").map(v => v.trim());
+  if (permitidos.includes(req.headers.origin)) {
+    res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
+  }
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
 });
-
-const PORTA = process.env.PORT || 3000;
-
-app.listen(PORTA, () => {
-    console.log(`Servidor rodando na porta ${PORTA}`);
+app.use(express.json({ limit: "1mb" }));
+app.use("/api", apiRoutes);
+app.get(["/", "/index.html"], (_req, res) =>
+  res.redirect("/src/pages/inicio/inicio.html")
+);
+app.use(express.static(frontendPath));
+app.use((err, _req, res, _next) => {
+  console.error("Erro não tratado:", err);
+  res.status(err.status === 400 ? 400 : 500).json({ success: false, message: err.status === 400 ? "JSON inválido." : "Erro interno do servidor." });
 });
+const server = app.listen(PORT, () => {
+  console.log(`PulseMine API e frontend em http://localhost:${PORT}`);
+  iniciarSerial();
+});
+async function encerrar() {
+  pararSerial();
+  server.close();
+  await conexaoBancoDados.end();
+  process.exit(0);
+}
+process.on("SIGINT", encerrar);
+process.on("SIGTERM", encerrar);

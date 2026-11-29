@@ -181,8 +181,7 @@ formulario.addEventListener("submit", async (event) => {
       window.location.href = "../login/login.html";
     }, 2000);
   } catch (erro) {
-    mensagemSucesso.textContent =
-      erro.message || "Não foi possível alterar a senha.";
+    mostrarErro(token, erro.message || "Não foi possível alterar a senha.", erroToken);
   } finally {
     botaoAlterarSenha.disabled = false;
   }

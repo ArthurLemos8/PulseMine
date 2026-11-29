@@ -34,7 +34,7 @@
         <header class="cabecalho">
           <div class="eyebrow">PULSEMINE / SISTEMA</div>
           <h1>Configurações</h1>
-          <p>Gerencie equipamentos, sensores e preferências do sistema.</p>
+          <p>Gerencie plantas, equipamentos, sensores e preferências do sistema.</p>
         </header>
 
         <div class="layout">
@@ -47,6 +47,8 @@
               <i class="fa-solid fa-wave-square"></i>
               Monitoramento
             </a>
+
+            <a href="#plantas"><i class="fa-solid fa-industry"></i> Plantas</a>
 
             <a href="#equipamentos">
               <i class="fa-solid fa-industry"></i>
@@ -85,46 +87,52 @@
                 </div>
               </div>
 
-              <div class="campos">
-                <label for="limiteAtencao">
-                  Limite de atenção
-                  <span>mm/s</span>
+              <form id="formLimites" novalidate>
+                <div class="campos">
+                  <label for="limiteAtencao">Limite de atenção <span>g</span>
+                    <input id="limiteAtencao" type="number" min="0.01" max="0.8" step="0.01" value="0.8" required disabled />
+                    <small>Máximo: 0,80 g.</small>
+                  </label>
+                  <label for="limiteCritico">Limite crítico <span>g</span>
+                    <input id="limiteCritico" type="number" min="0.02" max="1.5" step="0.01" value="1.5" required disabled />
+                    <small>Máximo: 1,50 g; maior que atenção.</small>
+                  </label>
+                </div>
+                <p id="mensagemLimites" class="mensagem-formulario" role="status" hidden></p>
+                <div class="acoes"><button id="salvarLimites" class="principal" type="submit" disabled>Salvar limites</button></div>
+              </form>
+            </section>
 
-                  <input
-                    id="limiteAtencao"
-                    type="number"
-                    value="4"
-                    readonly
-                    aria-readonly="true"
-                  />
-
-                  <small>
-                    Leituras a partir de 4 mm/s são classificadas como atenção.
-                  </small>
-                </label>
-
-                <label for="limiteCritico">
-                  Limite crítico
-                  <span>mm/s</span>
-
-                  <input
-                    id="limiteCritico"
-                    type="number"
-                    value="7"
-                    readonly
-                    aria-readonly="true"
-                  />
-
-                  <small>
-                    Leituras a partir de 7 mm/s são classificadas como críticas.
-                  </small>
-                </label>
+            <section class="painel" id="plantas">
+              <div class="painel-topo">
+                <div class="icone"><i class="fa-solid fa-industry"></i></div>
+                <div><h2>Cadastrar planta</h2><p>Cadastre as plantas de monitoramento para associar sensores e equipamentos.</p></div>
               </div>
-
-              <p class="aviso-configuracao">
-                Os limites são somente para consulta. A edição e o salvamento
-                dependem de uma rota de configurações no Back-end.
-              </p>
+              <form id="formPlanta">
+                <div class="campos">
+                  <label for="nomePlanta">Nome da planta
+                    <input id="nomePlanta" maxlength="50" placeholder="Ex.: Planta 2" required />
+                  </label>
+                  <label for="setorPlanta">Setor
+                    <input id="setorPlanta" maxlength="50" placeholder="Ex.: Mineração" />
+                  </label>
+                  <label for="cidadePlanta">Cidade
+                    <input id="cidadePlanta" maxlength="50" placeholder="Ex.: Araçuaí" />
+                  </label>
+                  <label for="estadoPlanta">Estado (UF)
+                    <input id="estadoPlanta" maxlength="2" pattern="[A-Za-z]{2}" placeholder="Ex.: MG" />
+                  </label>
+                </div>
+                <p id="mensagemPlanta" class="mensagem-formulario" role="status" aria-live="polite" hidden></p>
+                <div class="acoes">
+                  <button type="reset" class="secundario">Limpar campos / cancelar</button>
+                  <button type="submit" class="principal" id="botaoPlanta">+ Cadastrar planta</button>
+                </div>
+              </form>
+              <div class="separador-sensores"></div>
+              <div class="subtitulo-sensores"><h3>Plantas cadastradas</h3></div>
+              <p id="estadoPlantas" class="estado-sensores" role="status" aria-live="polite">Carregando plantas...</p>
+              <div id="listaPlantas" class="lista-sensores"></div>
             </section>
 
             <section class="painel" id="equipamentos">
@@ -180,20 +188,11 @@
                   </label>
 
                   <label for="plantaEquipamento">
-                    ID da planta
-
-                    <input
-                      type="number"
-                      id="plantaEquipamento"
-                      name="id_planta_fk"
-                      min="1"
-                      step="1"
-                      placeholder="Ex.: 1"
-                    />
-
-                    <small>
-                      Informe o ID da planta à qual o equipamento pertence.
-                    </small>
+                    Planta de monitoramento
+                    <select id="plantaEquipamento" name="id_planta_fk" required>
+                      <option value="">Carregando plantas...</option>
+                    </select>
+                    <small>Selecione uma planta cadastrada.</small>
                   </label>
                 </div>
 
@@ -256,20 +255,11 @@
                   </label>
 
                   <label for="plantaSensor">
-                    ID da planta
-
-                    <input
-                      type="number"
-                      id="plantaSensor"
-                      name="id_planta_fk"
-                      min="1"
-                      step="1"
-                      placeholder="Ex.: 1"
-                    />
-
-                    <small>
-                      Informe o ID da planta à qual o sensor pertence.
-                    </small>
+                    Planta de monitoramento
+                    <select id="plantaSensor" name="id_planta_fk" required>
+                      <option value="">Carregando plantas...</option>
+                    </select>
+                    <small>Selecione uma planta cadastrada.</small>
                   </label>
                 </div>
 
@@ -294,8 +284,8 @@
               <div class="separador-sensores"></div>
 
               <div class="subtitulo-sensores">
-                <h3>Sensores identificados nas leituras</h3>
-                <p>Sensores encontrados nos registros recebidos do servidor.</p>
+                <h3>Sensores cadastrados</h3>
+                <p>Sensores registrados no sistema e suas respectivas plantas.</p>
               </div>
 
               <p
@@ -365,8 +355,7 @@
         </div>
 
         <p class="rodape">
-          O cadastro de equipamentos e sensores depende das rotas
-          correspondentes no Back-end.
+          Cadastre uma planta antes de adicionar seus sensores e equipamentos.
         </p>
       </main>
     </div>
@@ -374,6 +363,7 @@
     <script src="../../services/config.js"></script>
     <script src="../../services/api.js"></script>
     <script src="../../services/dashboardService.js"></script>
+    <script src="../../services/sensoresService.js"></script>
     <script src="configuracoes.js"></script>
     <script src="../../components/sair/sair.js"></script>
   </body>

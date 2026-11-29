@@ -74,7 +74,7 @@
 
               <div class="valor">
                 <span id="valorVibracao">—</span>
-                <small>mm/s</small>
+                <small>g</small>
               </div>
 
               <span class="status normal" id="statusVibracao">
@@ -126,18 +126,23 @@
             <div class="grafico-header">
               <div>
                 <h2>Monitoramento de vibração</h2>
-                <span>Vibração em mm/s</span>
+                <span>Aceleração dinâmica em g</span>
               </div>
 
-              <button type="button" id="btnPeriodo">Últimos 10 min</button>
+              <div class="filtros-grafico">
+                <label for="seletorSensor">Sensor</label>
+                <select id="seletorSensor" disabled><option value="">Carregando sensores...</option></select>
+                <button type="button" id="btnVincularArduino" disabled>Vincular Arduino</button>
+                <button type="button" id="btnPeriodo">Últimos 3 min</button>
+              </div>
             </div>
 
             <div class="grafico">
               <div class="eixo-y">
-                <span>10</span>
-                <span>7,5</span>
                 <span>5</span>
+                <span>3,75</span>
                 <span>2,5</span>
+                <span>1,25</span>
                 <span>0</span>
               </div>
 
