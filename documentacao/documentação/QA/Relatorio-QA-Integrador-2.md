@@ -115,6 +115,10 @@ Entre os registros realizados estão:
   e algumas mais simples.
 
 As Issues permitem documentar os problemas encontrados, manter o histórico das solicitações e acompanhar as correções realizadas pela equipe.
+Testes de Back-end e Endpoints
+
+Foram realizados testes nos endpoints da aplicação, verificando o funcionamento das rotas e a comunicação entre o front-end e o back-end. Durante essa etapa, houve colaboração nas atividades de verificação, e os resultados indicaram que os endpoints estavam funcionando corretamente.
+
 
 ## 7. Evidências
 
