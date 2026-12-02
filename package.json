@@ -1,0 +1,12 @@
+{
+  "name": "pulsemine",
+  "private": true,
+  "scripts": {
+    "start": "npm --prefix servidor start",
+    "dev": "npm --prefix servidor run dev",
+    "check": "npm --prefix servidor run check",
+    "test": "npm --prefix servidor test",
+    "install:all": "npm --prefix servidor ci",
+    "ports": "npm --prefix servidor run ports"
+  }
+}
