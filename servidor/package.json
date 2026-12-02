@@ -1,0 +1,23 @@
+{
+  "name": "PULSEMINE",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node pulseminer.js",
+    "dev": "node --watch pulseminer.js",
+    "check": "node --check pulseminer.js",
+    "test": "node testes/teste-integracao.mjs && node testes/teste-painel.mjs && node testes/teste-plantas.mjs && node testes/teste-configuracoes.mjs && node testes/teste-selecao.mjs && node testes/teste-monitoramento.mjs && node testes/teste-novas-funcoes.mjs && node testes/teste-historico.mjs",
+    "ports": "node --input-type=module -e \"import { SerialPort } from 'serialport'; console.table(await SerialPort.list())\""
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "mysql2": "^3.9.7",
+    "nodemailer": "^10.6.1",
+    "serialport": "^13.0.0",
+    "@serialport/parser-readline": "^13.0.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

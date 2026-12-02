@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Configurações - PulseMine</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    />
+
+    <link rel="stylesheet" href="configuracoes.css" />
+    <link rel="stylesheet" href="../../components/barra-lateral/menu.css" />
+    <link rel="stylesheet" href="../../components/tema/tema.css" />
+
+    <script src="../../components/tema/tema.js"></script>
+    <script src="../../components/barra-lateral/menu.js" defer></script>
+  </head>
+
+  <body data-pagina="configuracoes">
+    <div class="dashboard">
+      <div id="menu-container"></div>
+
+      <main class="conteudo">
+        <header class="cabecalho">
+          <div class="eyebrow">PULSEMINE / SISTEMA</div>
+          <h1>Configurações</h1>
+          <p>Gerencie plantas, equipamentos, sensores e preferências do sistema.</p>
+        </header>
+
+        <div class="layout">
+          <nav class="indice" aria-label="Seções de configurações">
+            <a
+              href="#monitoramento"
+              class="selecionado"
+              aria-current="location"
+            >
+              <i class="fa-solid fa-wave-square"></i>
+              Monitoramento
+            </a>
+
+            <a href="#plantas"><i class="fa-solid fa-industry"></i> Plantas</a>
+
+            <a href="#equipamentos">
+              <i class="fa-solid fa-industry"></i>
+              Equipamentos
+            </a>
+
+            <a href="#sensores">
+              <i class="fa-solid fa-microchip"></i>
+              Sensores
+            </a>
+
+            <a href="#notificacoes">
+              <i class="fa-regular fa-bell"></i>
+              Notificações
+            </a>
+
+            <a href="#aparencia">
+              <i class="fa-solid fa-palette"></i>
+              Aparência
+            </a>
+          </nav>
+
+          <div class="paineis">
+            <section class="painel" id="monitoramento">
+              <div class="painel-topo">
+                <div class="icone">
+                  <i class="fa-solid fa-wave-square"></i>
+                </div>
+
+                <div>
+                  <h2>Limites de vibração</h2>
+                  <p>
+                    Valores utilizados atualmente para classificar as leituras
+                    de vibração.
+                  </p>
+                </div>
+              </div>
+
+              <form id="formLimites" novalidate>
+                <div class="campos">
+                  <label for="limiteAtencao">Limite de atenção <span>g</span>
+                    <input id="limiteAtencao" type="number" min="0.01" max="0.8" step="0.01" value="0.8" required disabled />
+                    <small>Máximo: 0,80 g.</small>
+                  </label>
+                  <label for="limiteCritico">Limite crítico <span>g</span>
+                    <input id="limiteCritico" type="number" min="0.02" max="1.5" step="0.01" value="1.5" required disabled />
+                    <small>Máximo: 1,50 g; maior que atenção.</small>
+                  </label>
+                </div>
+                <p id="mensagemLimites" class="mensagem-formulario" role="status" hidden></p>
+                <div class="acoes"><button id="salvarLimites" class="principal" type="submit" disabled>Salvar limites</button></div>
+              </form>
+            </section>
+
+            <section class="painel" id="plantas">
+              <div class="painel-topo">
+                <div class="icone"><i class="fa-solid fa-industry"></i></div>
+                <div><h2>Cadastrar planta</h2><p>Cadastre as plantas de monitoramento para associar sensores e equipamentos.</p></div>
+              </div>
+              <form id="formPlanta">
+                <div class="campos">
+                  <label for="nomePlanta">Nome da planta
+                    <input id="nomePlanta" maxlength="50" placeholder="Ex.: Planta 2" required />
+                  </label>
+                  <label for="setorPlanta">Setor
+                    <input id="setorPlanta" maxlength="50" placeholder="Ex.: Mineração" />
+                  </label>
+                  <label for="cidadePlanta">Cidade
+                    <input id="cidadePlanta" maxlength="50" placeholder="Ex.: Araçuaí" />
+                  </label>
+                  <label for="estadoPlanta">Estado (UF)
+                    <input id="estadoPlanta" maxlength="2" pattern="[A-Za-z]{2}" placeholder="Ex.: MG" />
+                  </label>
+                </div>
+                <p id="mensagemPlanta" class="mensagem-formulario" role="status" aria-live="polite" hidden></p>
+                <div class="acoes">
+                  <button type="reset" class="secundario">Limpar campos / cancelar</button>
+                  <button type="submit" class="principal" id="botaoPlanta">+ Cadastrar planta</button>
+                </div>
+              </form>
+              <div class="separador-sensores"></div>
+              <div class="subtitulo-sensores"><h3>Plantas cadastradas</h3></div>
+              <p id="estadoPlantas" class="estado-sensores" role="status" aria-live="polite">Carregando plantas...</p>
+              <div id="listaPlantas" class="lista-sensores"></div>
+            </section>
+
+            <section class="painel" id="equipamentos">
+              <div class="painel-topo">
+                <div class="icone">
+                  <i class="fa-solid fa-industry"></i>
+                </div>
+
+                <div>
+                  <h2>Cadastrar equipamento</h2>
+                  <p>
+                    Informe os dados do equipamento que será utilizado no
+                    monitoramento.
+                  </p>
+                </div>
+              </div>
+
+              <form id="formEquipamento">
+                <div class="campos">
+                  <label for="nomeEquipamento">
+                    Nome do equipamento
+
+                    <input
+                      type="text"
+                      id="nomeEquipamento"
+                      name="nome_equipamento"
+                      maxlength="100"
+                      placeholder="Ex.: Motor principal"
+                      required
+                    />
+                  </label>
+
+                  <label for="tipoEquipamento">
+                    Tipo do equipamento
+
+                    <input
+                      type="text"
+                      id="tipoEquipamento"
+                      name="tipo"
+                      maxlength="50"
+                      placeholder="Ex.: Motor elétrico"
+                    />
+                  </label>
+
+                  <label for="statusEquipamento">
+                    Situação do equipamento
+
+                    <select id="statusEquipamento" name="status_equi" required>
+                      <option value="Ativo">Ativo</option>
+                      <option value="Inativo">Inativo</option>
+                      <option value="Em manutenção">Em manutenção</option>
+                    </select>
+                  </label>
+
+                  <label for="plantaEquipamento">
+                    Planta de monitoramento
+                    <select id="plantaEquipamento" name="id_planta_fk" required>
+                      <option value="">Carregando plantas...</option>
+                    </select>
+                    <small>Selecione uma planta cadastrada.</small>
+                  </label>
+                </div>
+
+                <p
+                  class="mensagem-formulario"
+                  id="mensagemEquipamento"
+                  role="status"
+                  aria-live="polite"
+                  hidden
+                ></p>
+
+                <div class="acoes">
+                  <button type="reset" class="secundario">Limpar campos</button>
+
+                  <button type="submit" class="principal">
+                    <i class="fa-solid fa-plus"></i>
+                    Cadastrar equipamento
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <section class="painel" id="sensores">
+              <div class="painel-topo">
+                <div class="icone">
+                  <i class="fa-solid fa-microchip"></i>
+                </div>
+
+                <div>
+                  <h2>Cadastrar sensor</h2>
+                  <p>
+                    Cadastre um sensor para utilizá-lo nas leituras de
+                    monitoramento.
+                  </p>
+                </div>
+              </div>
+
+              <form id="formSensor">
+                <div class="campos">
+                  <label for="tipoSensor">
+                    Tipo do sensor
+
+                    <input
+                      type="text"
+                      id="tipoSensor"
+                      name="tipo_sensor"
+                      maxlength="20"
+                      placeholder="Ex.: Vibração"
+                      required
+                    />
+                  </label>
+
+                  <label for="situacaoSensor">
+                    Situação do sensor
+
+                    <select id="situacaoSensor" name="situacao" required>
+                      <option value="true">Ativo</option>
+                      <option value="false">Inativo</option>
+                    </select>
+                  </label>
+
+                  <label for="plantaSensor">
+                    Planta de monitoramento
+                    <select id="plantaSensor" name="id_planta_fk" required>
+                      <option value="">Carregando plantas...</option>
+                    </select>
+                    <small>Selecione uma planta cadastrada.</small>
+                  </label>
+                </div>
+
+                <p
+                  class="mensagem-formulario"
+                  id="mensagemSensor"
+                  role="status"
+                  aria-live="polite"
+                  hidden
+                ></p>
+
+                <div class="acoes">
+                  <button type="reset" class="secundario">Limpar campos</button>
+
+                  <button type="submit" class="principal">
+                    <i class="fa-solid fa-plus"></i>
+                    Cadastrar sensor
+                  </button>
+                </div>
+              </form>
+
+              <div class="separador-sensores"></div>
+
+              <div class="subtitulo-sensores">
+                <h3>Sensores cadastrados</h3>
+                <p>Sensores registrados no sistema e suas respectivas plantas.</p>
+              </div>
+
+              <p
+                id="estadoSensores"
+                class="estado-sensores"
+                role="status"
+                aria-live="polite"
+              >
+                Carregando sensores...
+              </p>
+
+              <p id="mensagemEdicaoSensor" class="mensagem-formulario" role="status" hidden></p>
+              <div id="listaSensores" class="lista-sensores"></div>
+            </section>
+
+            <section class="painel" id="notificacoes">
+              <div class="painel-topo">
+                <div class="icone">
+                  <i class="fa-regular fa-bell"></i>
+                </div>
+
+                <div>
+                  <h2>Notificações</h2>
+                  <p>Preferências de avisos e alertas do sistema.</p>
+                </div>
+              </div>
+
+              <form id="formNotificacoes">
+                <div class="campos">
+                  <label for="emailNotificacoes">E-mail para receber avisos (opcional)
+                    <input id="emailNotificacoes" type="email" maxlength="254" placeholder="Digite o e-mail de destino" disabled />
+                    <small>Escolha o destinatário dos avisos. Não altera o e-mail da sua conta.</small>
+                  </label>
+                  <label for="avisosCriticos">Avisos críticos por e-mail
+                    <select id="avisosCriticos" disabled>
+                      <option value="false">Desativados</option>
+                      <option value="true">Ativados</option>
+                    </select>
+                  </label>
+                </div>
+                <p class="aviso-configuracao">Os avisos são opcionais. Informe um e-mail de destino, ative os avisos e salve para receber notificações de leituras críticas pelo Gmail configurado no servidor. Para evitar excesso de mensagens, o intervalo mínimo é de 5 minutos por sensor.</p>
+                <p class="mensagem-formulario" id="mensagemNotificacoes" role="status" hidden></p>
+                <div class="acoes"><button type="submit" id="salvarNotificacoes" class="principal" disabled>Salvar preferências</button></div>
+              </form>
+            </section>
+
+            <section class="painel" id="aparencia">
+              <div class="painel-topo">
+                <div class="icone">
+                  <i class="fa-solid fa-palette"></i>
+                </div>
+
+                <div>
+                  <h2>Aparência</h2>
+                  <p>Escolha o tema visual da interface.</p>
+                </div>
+              </div>
+
+              <div
+                class="tema-escolhas"
+                role="group"
+                aria-label="Selecionar tema"
+              >
+                <label class="tema-opcao">
+                  <input type="radio" name="temaVisual" value="escuro" />
+
+                  <i class="fa-solid fa-moon"></i>
+                  Escuro
+                </label>
+
+                <label class="tema-opcao">
+                  <input type="radio" name="temaVisual" value="claro" />
+
+                  <i class="fa-solid fa-sun"></i>
+                  Claro
+                </label>
+              </div>
+
+              <p class="descricao-aparencia">
+                A seleção altera o tema visual aplicado às telas do sistema.
+              </p>
+            </section>
+          </div>
+        </div>
+
+        <p class="rodape">
+          Cadastre uma planta antes de adicionar seus sensores e equipamentos.
+        </p>
+      </main>
+    </div>
+
+    <script src="../../services/config.js"></script>
+    <script src="../../services/api.js"></script>
+    <script src="../../services/dashboardService.js"></script>
+    <script src="../../services/sensoresService.js"></script>
+    <script src="configuracoes.js"></script>
+    <script src="../../components/sair/sair.js"></script>
+  </body>
+</html>
